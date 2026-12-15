@@ -579,6 +579,46 @@ await rokka.sourceimages.invalidateCache('myorg', 'c421f4e8cefe0fd3aab22832f51e8
 
 Promise resolving when the cache is invalidated
 
+##### invalidateCaches()
+
+```ts
+invalidateCaches(
+   organization, 
+   hashes, 
+options?): Promise<InvalidateCachesResponse>;
+```
+
+Invalidate the CDN and render caches of several source images (up to 100).
+
+Only for paid accounts. One call takes the images in order, as many as the CDN takes at once and the
+organization's hourly limit allows (both counted in CDN paths, one per stack and options an image was
+rendered with). The rest comes back in `pending`, with `retryAfter`, the seconds to wait before
+invalidating those. A `429` (nothing could be done now) or `503` (the CDN refused) resolves the same way.
+
+With `maxWait` (seconds), it waits that long at most and calls again with `pending` until nothing is left.
+
+See [the caching documentation](https://rokka.io/documentation/guides/render-caches-and-invalidation.html#deleting-images-and-stacks) for more information.
+
+```js
+const result = await rokka.sourceimages.invalidateCaches('myorg', ['c421f4e8cefe0fd3aab22832f51e85bacda0a47a', '9f13a2'], { maxWait: 300 })
+console.log(result.body.done, result.body.pending)
+```
+
+###### Parameters
+
+| Parameter | Type | Description |
+| ------ | ------ | ------ |
+| `organization` | `string` | Organization name |
+| `hashes` | `string`[] | Image hashes |
+| `options` | \{ `maxWait?`: `number`; \} | `maxWait`: seconds to wait for pending images in total (default 0: one call only) |
+| `options.maxWait?` | `number` | - |
+
+###### Returns
+
+`Promise`\<[`InvalidateCachesResponse`](#invalidatecachesresponse)\>
+
+Promise resolving to the last response, with `items` (CDN paths), `done`, `pending`, `invalid` and `retryAfter` of all calls in its body
+
 ##### list()
 
 ```ts
@@ -855,6 +895,39 @@ Promise resolving to the updated source image
 
 ***
 
+### InvalidateCachesResponse
+
+#### Extends
+
+- `RokkaResponse`
+
+#### Properties
+
+| Property | Type | Overrides | Inherited from |
+| ------ | ------ | ------ | ------ |
+| <a id="property-body-1"></a> `body` | [`InvalidateCachesResponseBody`](#invalidatecachesresponsebody) | `RokkaResponse.body` | - |
+| <a id="property-error-1"></a> `error?` | `any` | - | `RokkaResponse.error` |
+| <a id="property-message-1"></a> `message?` | `string` | - | `RokkaResponse.message` |
+| <a id="property-response-1"></a> `response` | `Response` | - | `RokkaResponse.response` |
+| <a id="property-statuscode-1"></a> `statusCode` | `number` | - | `RokkaResponse.statusCode` |
+| <a id="property-statusmessage-1"></a> `statusMessage` | `string` | - | `RokkaResponse.statusMessage` |
+
+***
+
+### InvalidateCachesResponseBody
+
+#### Properties
+
+| Property | Type |
+| ------ | ------ |
+| <a id="property-done"></a> `done` | `string`[] |
+| <a id="property-invalid"></a> `invalid` | `unknown`[] |
+| <a id="property-items"></a> `items` | `string`[] |
+| <a id="property-pending"></a> `pending` | `string`[] |
+| <a id="property-retryafter"></a> `retryAfter` | `number` \| `null` |
+
+***
+
 ### MetaDataDynamic
 
 #### Indexable
@@ -997,12 +1070,12 @@ Promise resolving to the updated source image
 
 | Property | Type | Overrides | Inherited from |
 | ------ | ------ | ------ | ------ |
-| <a id="property-body-1"></a> `body` | [`Sourceimage`](#sourceimage) | `RokkaResponse.body` | - |
-| <a id="property-error-1"></a> `error?` | `any` | - | `RokkaResponse.error` |
-| <a id="property-message-1"></a> `message?` | `string` | - | `RokkaResponse.message` |
-| <a id="property-response-1"></a> `response` | `Response` | - | `RokkaResponse.response` |
-| <a id="property-statuscode-1"></a> `statusCode` | `number` | - | `RokkaResponse.statusCode` |
-| <a id="property-statusmessage-1"></a> `statusMessage` | `string` | - | `RokkaResponse.statusMessage` |
+| <a id="property-body-2"></a> `body` | [`Sourceimage`](#sourceimage) | `RokkaResponse.body` | - |
+| <a id="property-error-2"></a> `error?` | `any` | - | `RokkaResponse.error` |
+| <a id="property-message-2"></a> `message?` | `string` | - | `RokkaResponse.message` |
+| <a id="property-response-2"></a> `response` | `Response` | - | `RokkaResponse.response` |
+| <a id="property-statuscode-2"></a> `statusCode` | `number` | - | `RokkaResponse.statusCode` |
+| <a id="property-statusmessage-2"></a> `statusMessage` | `string` | - | `RokkaResponse.statusMessage` |
 
 ***
 
@@ -1016,12 +1089,12 @@ Promise resolving to the updated source image
 
 | Property | Type | Overrides | Inherited from |
 | ------ | ------ | ------ | ------ |
-| <a id="property-body-2"></a> `body` | [`SourceimagesListResponseBody`](#sourceimageslistresponsebody) | `RokkaListResponse.body` | - |
-| <a id="property-error-2"></a> `error?` | `any` | - | `RokkaListResponse.error` |
-| <a id="property-message-2"></a> `message?` | `string` | - | `RokkaListResponse.message` |
-| <a id="property-response-2"></a> `response` | `Response` | - | `RokkaListResponse.response` |
-| <a id="property-statuscode-2"></a> `statusCode` | `number` | - | `RokkaListResponse.statusCode` |
-| <a id="property-statusmessage-2"></a> `statusMessage` | `string` | - | `RokkaListResponse.statusMessage` |
+| <a id="property-body-3"></a> `body` | [`SourceimagesListResponseBody`](#sourceimageslistresponsebody) | `RokkaListResponse.body` | - |
+| <a id="property-error-3"></a> `error?` | `any` | - | `RokkaListResponse.error` |
+| <a id="property-message-3"></a> `message?` | `string` | - | `RokkaListResponse.message` |
+| <a id="property-response-3"></a> `response` | `Response` | - | `RokkaListResponse.response` |
+| <a id="property-statuscode-3"></a> `statusCode` | `number` | - | `RokkaListResponse.statusCode` |
+| <a id="property-statusmessage-3"></a> `statusMessage` | `string` | - | `RokkaListResponse.statusMessage` |
 
 ***
 
@@ -1036,7 +1109,7 @@ Promise resolving to the updated source image
 | Property | Type | Overrides |
 | ------ | ------ | ------ |
 | <a id="property-cursor"></a> `cursor` | `string` | `RokkaListResponseBody.cursor` |
-| <a id="property-items"></a> `items` | [`Sourceimage`](#sourceimage)[] | `RokkaListResponseBody.items` |
+| <a id="property-items-1"></a> `items` | [`Sourceimage`](#sourceimage)[] | `RokkaListResponseBody.items` |
 | <a id="property-links"></a> `links` | `object` | `RokkaListResponseBody.links` |
 | `links.next?` | `object` | - |
 | `links.next.href` | `string` | - |
