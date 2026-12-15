@@ -664,6 +664,21 @@ See [the caching documentation](https://rokka.io/documentation/references/cachin
 await rokka.sourceimages.invalidateCache('myorg', 'c421f4e8cefe0fd3aab22832f51e85bacda0a47a')
 ```
 
+#### `rokka.sourceimages.invalidateCaches(organization, hashes, options)` → `Promise<InvalidateCachesResponse>`
+
+Invalidate the CDN and render caches of several source images (up to 100).
+
+Only for paid accounts. One call takes the images in order, as many as the CDN takes at once and the organization's hourly limit allows (both counted in CDN paths, one per stack and options an image was rendered with). The rest comes back in `pending`, with `retryAfter`, the seconds to wait before invalidating those. A `429` (nothing could be done now) or `503` (the CDN refused) resolves the same way.
+
+With `maxWait` (seconds), it waits that long at most and calls again with `pending` until nothing is left.
+
+See [the caching documentation](https://rokka.io/documentation/guides/render-caches-and-invalidation.html#deleting-images-and-stacks) for more information.
+
+```js
+const result = await rokka.sourceimages.invalidateCaches('myorg', ['c421f4e8cefe0fd3aab22832f51e85bacda0a47a', '9f13a2'], { maxWait: 300 })
+console.log(result.body.done, result.body.pending)
+```
+
 #### `rokka.sourceimages.setProtected(organization, hash, isProtected, [options={}])` → `Promise<RokkaResponse>`
 
 Set the protected status of a source image.

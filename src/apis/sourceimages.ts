@@ -166,6 +166,24 @@ async function stream2buffer(stream: Stream): Promise<Buffer> {
   })
 }
 
+export interface InvalidateCachesResponseBody {
+  items: string[]
+  done: string[]
+  pending: string[]
+  invalid: unknown[]
+  retryAfter: number | null
+}
+
+export interface InvalidateCachesResponse extends RokkaResponse {
+  body: InvalidateCachesResponseBody
+}
+
+function stringList(values: unknown): string[] {
+  return Array.isArray(values)
+    ? values.filter((v): v is string => typeof v === 'string')
+    : []
+}
+
 function getQueryParamsForList({
   limit = null,
   offset = null,
@@ -710,6 +728,85 @@ export class SourceimagesApi {
       'DELETE',
       `sourceimages/${organization}/${hash}/cache`,
     )
+  }
+
+  /**
+   * Invalidate the CDN and render caches of several source images (up to 100).
+   *
+   * Only for paid accounts. One call takes the images in order, as many as the CDN takes at once and the
+   * organization's hourly limit allows (both counted in CDN paths, one per stack and options an image was
+   * rendered with). The rest comes back in `pending`, with `retryAfter`, the seconds to wait before
+   * invalidating those. A `429` (nothing could be done now) or `503` (the CDN refused) resolves the same way.
+   *
+   * With `maxWait` (seconds), it waits that long at most and calls again with `pending` until nothing is left.
+   *
+   * See [the caching documentation](https://rokka.io/documentation/guides/render-caches-and-invalidation.html#deleting-images-and-stacks) for more information.
+   *
+   * ```js
+   * const result = await rokka.sourceimages.invalidateCaches('myorg', ['c421f4e8cefe0fd3aab22832f51e85bacda0a47a', '9f13a2'], { maxWait: 300 })
+   * console.log(result.body.done, result.body.pending)
+   * ```
+   *
+   * @param organization - Organization name
+   * @param hashes - Image hashes
+   * @param options - `maxWait`: seconds to wait for pending images in total (default 0: one call only)
+   * @returns Promise resolving to the last response, with `items` (CDN paths), `done`, `pending`, `invalid` and `retryAfter` of all calls in its body
+   */
+  async invalidateCaches(
+    organization: string,
+    hashes: string[],
+    { maxWait = 0 }: { maxWait?: number } = {},
+  ): Promise<InvalidateCachesResponse> {
+    const result: InvalidateCachesResponseBody = {
+      items: [],
+      done: [],
+      pending: [...hashes],
+      invalid: [],
+      retryAfter: null,
+    }
+    let waited = 0
+    let first = true
+    for (;;) {
+      let response: RokkaResponse
+      try {
+        response = await this.state.request(
+          'POST',
+          `sourceimages/${organization}/cache/delete`,
+          result.pending,
+        )
+      } catch (e: any) {
+        if (e?.statusCode !== 429 && e?.statusCode !== 503) {
+          throw e
+        }
+        response = e
+      }
+      const body =
+        response.body && typeof response.body === 'object' ? response.body : {}
+      result.items.push(...stringList(body.items))
+      result.done.push(...stringList(body.done))
+      if (first && Array.isArray(body.invalid)) {
+        result.invalid = body.invalid
+      }
+      first = false
+      result.pending = stringList(body.pending)
+      const retryAfter = response.response?.headers?.get('Retry-After')
+      result.retryAfter =
+        retryAfter !== null && retryAfter !== undefined
+          ? Math.max(0, parseInt(retryAfter, 10) || 0)
+          : null
+
+      if (
+        result.pending.length === 0 ||
+        result.retryAfter === null ||
+        waited + result.retryAfter > maxWait
+      ) {
+        return Object.assign(response, { body: result })
+      }
+      await new Promise(resolve =>
+        setTimeout(resolve, (result.retryAfter as number) * 1000),
+      )
+      waited += result.retryAfter
+    }
   }
 
   /**

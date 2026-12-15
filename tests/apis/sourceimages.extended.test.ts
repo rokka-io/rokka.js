@@ -482,6 +482,111 @@ describe('sourceimages extended', () => {
     })
   })
 
+  describe('sourceimages.invalidateCaches', () => {
+    it('makes one call and returns what is pending', async () => {
+      nock('https://api.rokka.io')
+        .post('/sourceimages/myorg/cache/delete', ['abc123', 'def456', 'nope'])
+        .reply(
+          200,
+          {
+            items: ['/stack/abc123*'],
+            done: ['abc123'],
+            pending: ['def456'],
+            invalid: ['nope'],
+          },
+          { 'Retry-After': '12' },
+        )
+
+      const resp = await rokka().sourceimages.invalidateCaches('myorg', [
+        'abc123',
+        'def456',
+        'nope',
+      ])
+
+      expect(resp.statusCode).toBe(200)
+      expect(resp.body).toEqual({
+        items: ['/stack/abc123*'],
+        done: ['abc123'],
+        pending: ['def456'],
+        invalid: ['nope'],
+        retryAfter: 12,
+      })
+    })
+
+    it('calls again with pending until nothing is left', async () => {
+      nock('https://api.rokka.io')
+        .post('/sourceimages/myorg/cache/delete', ['abc123', 'def456'])
+        .reply(
+          200,
+          {
+            items: ['/a/abc123*'],
+            done: ['abc123'],
+            pending: ['def456'],
+            invalid: [],
+          },
+          { 'Retry-After': '0' },
+        )
+        .post('/sourceimages/myorg/cache/delete', ['def456'])
+        .reply(200, {
+          items: ['/a/def456*'],
+          done: ['def456'],
+          pending: [],
+          invalid: [],
+        })
+
+      const resp = await rokka().sourceimages.invalidateCaches(
+        'myorg',
+        ['abc123', 'def456'],
+        { maxWait: 60 },
+      )
+
+      expect(resp.body).toEqual({
+        items: ['/a/abc123*', '/a/def456*'],
+        done: ['abc123', 'def456'],
+        pending: [],
+        invalid: [],
+        retryAfter: null,
+      })
+    })
+
+    it('resolves a 429 with pending instead of waiting too long', async () => {
+      nock('https://api.rokka.io')
+        .post('/sourceimages/myorg/cache/delete')
+        .reply(
+          429,
+          {
+            status: 'too many requests',
+            done: [],
+            pending: ['abc123'],
+            invalid: [],
+          },
+          { 'Retry-After': '1800' },
+        )
+
+      const resp = await rokka().sourceimages.invalidateCaches(
+        'myorg',
+        ['abc123'],
+        { maxWait: 60 },
+      )
+
+      expect(resp.statusCode).toBe(429)
+      expect(resp.body.pending).toEqual(['abc123'])
+      expect(resp.body.retryAfter).toBe(1800)
+    })
+
+    it('rejects other errors', async () => {
+      nock('https://api.rokka.io')
+        .post('/sourceimages/myorg/cache/delete')
+        .reply(403, { error: { message: 'paying customers only' } })
+
+      const resp: any = await rokka()
+        .sourceimages.invalidateCaches('myorg', ['abc123'])
+        .catch(e => e)
+
+      expect(resp.statusCode).toBe(403)
+    })
+  })
+
   describe('sourceimages.contentCredentials', () => {
     it('posts to the contentcredentials endpoint and returns the source image', async () => {
       nock('https://api.rokka.io')
