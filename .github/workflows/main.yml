@@ -26,6 +26,7 @@ jobs:
            npm run test
            npm run docs
            npm run compile
+           npm run test:dist
 
 
   coverage:
