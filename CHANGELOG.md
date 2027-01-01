@@ -4,6 +4,10 @@
 
 - Add `rokka.sourceimages.invalidateCaches(organization, hashes, {maxWait})` to invalidate the CDN caches of up to 100 source images in one call (`POST /sourceimages/{org}/cache/delete`, paid accounts only). The body has the invalidated CDN paths (`items`), the `done`, `pending` and `invalid` hashes and `retryAfter`. A `429` or `503` resolves with `pending` too. With `maxWait` (seconds) it calls again with `pending` after `retryAfter`, until nothing is left or the wait would be longer
 
+## Fixed
+
+- `require('rokka')({ apiKey })` works again in Node.js. Since 3.17.0, `require('rokka')` returned an object instead of the factory function, so the call failed with "is not a function". `require('rokka').default(…)` and `const { Rokka } = require('rokka')` still work
+
 # [4.3.1] - 2026-11-04
 
 ## Changed
